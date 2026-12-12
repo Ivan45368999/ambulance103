@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Скорая 103" />
+  <title>Скорая 103</title>
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background-color: #E3F2FD; color: #111; min-height: 100vh; }
+    .container { max-width: 500px; margin: 0 auto; padding: 20px; min-height: 100vh; display: flex; flex-direction: column; }
+    .center-screen { justify-content: center; align-items: center; text-align: center; }
+    .hidden { display: none !important; }
+    h1 { font-size: 24px; margin: 10px 0 20px; }
+    h2 { font-size: 20px; margin: 0; }
+    .header-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+    label { display: block; font-size: 13px; color: #444; margin: 10px 0 4px; font-weight: 500; }
+    input, select, textarea {
+      width: 100%; padding: 12px; font-size: 16px; border: 1px solid #B0BEC5;
+      border-radius: 10px; background: #FFF; color: #111; outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: #1565C0; border-width: 2px; }
+    input:disabled, select:disabled, textarea:disabled { background: rgba(255,255,255,0.6); color: #888; }
+    textarea { height: 100px; resize: none; }
+    .btn {
+      width: 100%; padding: 14px; font-size: 16px; font-weight: 600; color: #FFF;
+      background: #1565C0; border: none; border-radius: 12px; cursor: pointer; margin-top: 16px;
+    }
+    .btn:disabled { background: #90CAF9; cursor: not-allowed; }
+    .btn-big { height: 64px; font-size: 20px; margin-top: 16px; }
+    .btn-outline {
+      width: 100%; padding: 11px; font-size: 14px; font-weight: 600; color: #1565C0;
+      background: #FFF; border: 1.5px solid #1565C0; border-radius: 10px; cursor: pointer; margin-top: 10px;
+    }
+    .btn-back {
+      background: none; border: none; color: #1565C0; font-size: 16px; font-weight: 600;
+      padding: 6px 10px 6px 0; cursor: pointer;
+    }
+    .alert-box {
+      background: #FFCDD2; color: #B71C1C; padding: 12px; border-radius: 10px;
+      font-size: 14px; margin-top: 12px; line-height: 1.4;
+    }
+    .card {
+      background: #FFF; padding: 14px; border-radius: 12px; margin-top: 12px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+    .card-title { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+    .card-text { font-size: 15px; margin: 3px 0; }
+    .note-item { font-size: 13px; color: #333; margin-top: 4px; padding-left: 6px; border-left: 2px solid #1565C0; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex;
+      align-items: center; justify-content: center; padding: 20px; z-index: 100;
+    }
+    .modal { background: #FFF; padding: 20px; border-radius: 14px; width: 100%; max-width: 420px; }
+    .modal-actions { display: flex; gap: 10px; margin-top: 14px; }
+    .logo-badge {
+      width: 84px; height: 84px; border-radius: 22px; background: #1565C0; color: #FFF;
+      display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 800;
+      margin-bottom: 10px; box-shadow: 0 4px 12px rgba(21,101,192,0.3);
+    }
+  </style>
+</head>
+<body>
+
+<div id="screen-loading" class="container center-screen">
+  <div>Загрузка...</div>
+</div>
+
+<div id="screen-login" class="container center-screen hidden">
+  <div class="logo-badge">103</div>
+  <h1>Вход в систему</h1>
+  <input id="login-input" type="text" placeholder="Логин" autocomplete="username" />
+  <div style="height: 12px;"></div>
+  <input id="password-input" type="password" placeholder="Пароль" autocomplete="current-password" />
+  <button id="login-btn" class="btn" onclick="doLogin()">Войти</button>
+</div>
+
+<div id="screen-menu" class="container center-screen hidden">
+  <div id="user-label" style="color: #333; margin-bottom: 24px;"></div>
+  <button class="btn btn-big" onclick="openSearch()">ПОИСК</button>
+  <button class="btn btn-big" onclick="openAdd()">ДОБАВИТЬ</button>
+  <button class="btn-outline" style="margin-top: 40px; width: auto; padding: 10px 24px;" onclick="doLogout()">Выйти из аккаунта</button>
+</div>
+
+<div id="screen-add" class="container hidden">
+  <div class="header-row">
+    <button class="btn-back" onclick="showScreen('menu')">← Назад</button>
+    <h2>Новая запись</h2>
+  </div>
+  <label>Населенный пункт</label>
+  <select id="add-settlement" onchange="onAddSettlementChange()"></select>
+  <label>Улица</label>
+  <select id="add-street" onchange="onAddStreetChange()" disabled></select>
+  <label>Дом (введите вручную: 12, 12А, 5/1)</label>
+  <input id="add-house" type="text" maxlength="20" oninput="onAddHouseOrAptChange()" disabled />
+  <label>Квартира (пусто, если частный дом)</label>
+  <input id="add-apt" type="text" maxlength="15" oninput="onAddHouseOrAptChange()" disabled />
+  <div id="add-duplicate-alert" class="alert-box hidden">
+    Этот адрес уже есть в базе! Добавить его повторно невозможно — вы можете только дописать новое примечание.
+  </div>
+  <label>Возраст</label>
+  <input id="add-age" type="text" maxlength="20" oninput="updateAddButtonState()" disabled />
+  <label>Повод (до 60 симв.)</label>
+  <input id="add-reason" type="text" maxlength="60" oninput="updateAddButtonState()" disabled />
+  <label>Примечание (до 60 симв.)</label>
+  <textarea id="add-note" maxlength="60" oninput="updateAddButtonState()" disabled></textarea>
+  <button id="add-save-btn" class="btn" onclick="saveRecord()" disabled>Сохранить запись</button>
+</div>
+
+<div id="screen-search" class="container hidden">
+  <div class="header-row">
+    <button class="btn-back" onclick="showScreen('menu')">← Назад</button>
+    <h2>Поиск по адресу</h2>
+  </div>
+  <label>Населенный пункт</label>
+  <select id="search-settlement" onchange="onSearchSettlementChange()"></select>
+  <label>Улица</label>
+  <select id="search-street" onchange="onSearchStreetChange()" disabled></select>
+  <label>Дом</label>
+  <select id="search-house" onchange="onSearchHouseChange()" disabled></select>
+  <label>Квартира (необязательно — покажет весь дом)</label>
+  <input id="search-apt" type="text" maxlength="15" disabled />
+  <button id="search-btn" class="btn" onclick="runSearch()" disabled>Найти</button>
+  <div id="search-results" style="margin-top: 8px; padding-bottom: 30px;"></div>
+</div>
+
+<div id="note-modal" class="modal-backdrop hidden">
+  <div class="modal">
+    <h2 style="margin-bottom: 6px;">Новое примечание</h2>
+    <div id="modal-address" style="font-size: 13px; color: #555; font-weight: 600; margin-bottom: 10px;"></div>
+    <textarea id="modal-note-text" maxlength="60" placeholder="Текст примечания (до 60 симв.)"></textarea>
+    <div class="modal-actions">
+      <button class="btn-outline" style="margin-top: 0;" onclick="closeNoteModal()">Отмена</button>
+      <button id="modal-save-btn" class="btn" style="margin-top: 0;" onclick="saveModalNote()">Сохранить</button>
+    </div>
+  </div>
+</div>
+<script>
+  const SUPABASE_URL = "https://supabase.co";
+  const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndrdWVnbHp3b2llaGVvbHFhenFzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwMTU4NzQsImV4cCI6MjExMjU5MTg3NH0.5PO3vKHk8cY9KFY0xYgbM2OaBoC4YhVPxGqcXrz_4fg";
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  const TECH_DOMAIN = "@103.local";
+
+  let currentUserLogin = null;
+  let allAddresses = [];
+  let existingAddRecord = null;
+  let checkTimer = null;
+  let currentSearchRecords = [];
+  let modalTargetRecord = null;
+
+  const addressPrefixes = [
+    "поселок городского типа", "посёлок городского типа", "микрорайон",
+    "станица", "деревня", "поселок", "посёлок", "проспект", "переулок",
+    "бульвар", "площадь", "набережная", "квартал", "город", "улица",
+    "проезд", "хутор", "тупик", "аллея", "линия", "шоссе", "село",
+    "гор.", "пгт.", "пос.", "дер.", "хут.", "мкр.", "пер.", "пр-т",
+    "пр-кт", "пр-д", "б-р", "бул.", "пл.", "туп.", "наб.", "ал.",
+    "лин.", "кв-л", "ст-ца", "ул.", "пр.", "кв.", "пгт", "мкр",
+    "г.", "п.", "с.", "д.", "х.", "а.", "ш.", "ст."
+  ];
+
+  function cleanNameForSort(raw) {
+    let res = raw.trim().toLowerCase();
+    for (const p of addressPrefixes) {
+      if (res.startsWith(p)) {
+        const after = res.slice(p.length);
+        if (after === "" || after.startsWith(" ") || p.endsWith(".")) {
+          res = after.replace(/^[ .-]+/, "");
+          break;
+        }
+      }
+    }
+    return res;
+  }
+
+  function normalizeHouse(raw) {
+    return raw.trim().replace(/\s+/g, " ").toUpperCase();
+  }
+
+  function sortHouses(list) {
+    return [...new Set(list)].sort((a, b) => {
+      const numA = parseInt(a.match(/^\d+/)?.[0] || "999999", 10);
+      const numB = parseInt(b.match(/^\d+/)?.[0] || "999999", 10);
+      if (numA !== numB) return numA - numB;
+      return a.localeCompare(b, "ru");
+    });
+  }
+
+  function showScreen(name) {
+    ["loading", "login", "menu", "add", "search"].forEach(id => {
+      document.getElementById("screen-" + id).classList.toggle("hidden", id !== name);
+    });
+  }
+
+  async function init() {
+    const { data } = await sb.auth.getUser();
+    if (data?.user?.email) {
+      currentUserLogin = data.user.email.replace(TECH_DOMAIN, "");
+      document.getElementById("user-label").innerText = "Пользователь: " + currentUserLogin;
+      showScreen("menu");
+    } else {
+      showScreen("login");
+    }
+  }
+
+  async function doLogin() {
+    const rawLogin = document.getElementById("login-input").value.trim().toLowerCase();
+    const password = document.getElementById("password-input").value;
+    if (!rawLogin || !password) return;
+
+    const btn = document.getElementById("login-btn");
+    btn.disabled = true;
+    btn.innerText = "Проверка...";
+
+    const email = rawLogin.includes("@") ? rawLogin : rawLogin + TECH_DOMAIN;
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+
+    btn.disabled = false;
+    btn.innerText = "Войти";
+
+    if (error) {
+      alert("Неверный логин или пароль");
+      return;
+    }
+
+    currentUserLogin = rawLogin.replace(TECH_DOMAIN, "");
+    await sb.from("audit_logs").insert({
+      user_login: currentUserLogin, action_type: "LOGIN", details: "Вход выполнен (iOS Web)"
+    });
+    document.getElementById("user-label").innerText = "Пользователь: " + currentUserLogin;
+    showScreen("menu");
+  }
+
+  async function doLogout() {
+    await sb.auth.signOut();
+    currentUserLogin = null;
+    document.getElementById("password-input").value = "";
+    showScreen("login");
+  }
+
+  async function ensureAddressesLoaded() {
+    if (allAddresses.length > 0) return;
+    const { data } = await sb.from("addresses").select("*");
+    if (data) allAddresses = data;
+  }
+
+  function fillSelect(elId, items, placeholder) {
+    const el = document.getElementById(elId);
+    el.innerHTML = `<option value="">${placeholder}</option>` +
+      items.map(i => `<option value="${i.replace(/"/g, '&quot;')}">${i}</option>`).join("");
+  }
+
+  async function openAdd() {
+    showScreen("add");
+    await ensureAddressesLoaded();
+    const settlements = [...new Set(allAddresses.map(a => a.settlement))]
+      .sort((a, b) => cleanNameForSort(a).localeCompare(cleanNameForSort(b), "ru"));
+    fillSelect("add-settlement", settlements, "Выберите населенный пункт");
+    document.getElementById("add-street").innerHTML = "";
+    document.getElementById("add-street").disabled = true;
+    document.getElementById("add-house").value = "";
+    document.getElementById("add-house").disabled = true;
+    document.getElementById("add-apt").value = "";
+    document.getElementById("add-apt").disabled = true;
+    resetAddFields();
+  }
+
+  function resetAddFields() {
+    existingAddRecord = null;
+    document.getElementById("add-duplicate-alert").classList.add("hidden");
+    ["add-age", "add-reason", "add-note"].forEach(id => {
+      const el = document.getElementById(id);
+      el.value = "";
+      el.disabled = true;
+    });
+    document.getElementById("add-save-btn").disabled = true;
+    document.getElementById("add-save-btn").innerText = "Сохранить запись";
+  }
+
+  function onAddSettlementChange() {
+    const setVal = document.getElementById("add-settlement").value;
+    const streets = [...new Set(allAddresses.filter(a => a.settlement === setVal).map(a => a.street))]
+      .sort((a, b) => cleanNameForSort(a).localeCompare(cleanNameForSort(b), "ru"));
+    fillSelect("add-street", streets, "Выберите улицу");
+    document.getElementById("add-street").disabled = !setVal;
+    document.getElementById("add-house").value = "";
+    document.getElementById("add-house").disabled = true;
+    document.getElementById("add-apt").value = "";
+    document.getElementById("add-apt").disabled = true;
+    resetAddFields();
+  }
+
+  function onAddStreetChange() {
+    const strVal = document.getElementById("add-street").value;
+    document.getElementById("add-house").value = "";
+    document.getElementById("add-house").disabled = !strVal;
+    document.getElementById("add-apt").value = "";
+    document.getElementById("add-apt").disabled = true;
+    resetAddFields();
+  }
+
+  function getAddFullAddress() {
+    const s = document.getElementById("add-settlement").value;
+    const st = document.getElementById("add-street").value;
+    const h = normalizeHouse(document.getElementById("add-house").value);
+    const apt = document.getElementById("add-apt").value.trim();
+    if (!s || !st || !h) return "";
+    return apt ? `${s}, ${st}, ${h}, кв. ${apt}` : `${s}, ${st}, ${h}`;
+  }
+
+  function onAddHouseOrAptChange() {
+    const h = normalizeHouse(document.getElementById("add-house").value);
+    document.getElementById("add-apt").disabled = !h;
+    if (!h) {
+      document.getElementById("add-apt").value = "";
+      resetAddFields();
+      return;
+    }
+
+    clearTimeout(checkTimer);
+    checkTimer = setTimeout(async () => {
+      const fullAddr = getAddFullAddress();
+      if (!fullAddr) return;
+
+      const { data } = await sb.from("records").select("*").eq("address", fullAddr);
+      existingAddRecord = data && data.length > 0 ? data[0] : null;
+
+      if (existingAddRecord) {
+        document.getElementById("add-duplicate-alert").classList.remove("hidden");
+        document.getElementById("add-age").value = existingAddRecord.age;
+        document.getElementById("add-age").disabled = true;
+        document.getElementById("add-reason").value = existingAddRecord.reason;
+        document.getElementById("add-reason").disabled = true;
+        document.getElementById("add-note").disabled = false;
+        document.getElementById("add-save-btn").innerText = "Добавить примечание";
+      } else {
+        document.getElementById("add-duplicate-alert").classList.add("hidden");
+        document.getElementById("add-age").disabled = false;
+        document.getElementById("add-reason").disabled = false;
+        document.getElementById("add-note").disabled = false;
+        document.getElementById("add-save-btn").innerText = "Сохранить запись";
+      }
+      updateAddButtonState();
+    }, 300);
+  }
+
+  function updateAddButtonState() {
+    const fullAddr = getAddFullAddress();
+    const age = document.getElementById("add-age").value.trim();
+    const reason = document.getElementById("add-reason").value.trim();
+    const note = document.getElementById("add-note").value.trim();
+    const btn = document.getElementById("add-save-btn");
+
+    if (!fullAddr) {
+      btn.disabled = true;
+    } else if (existingAddRecord) {
+      btn.disabled = !note;
+    } else {
+      btn.disabled = !(age && reason);
+    }
+  }
+
+  async function saveRecord() {
+    const fullAddr = getAddFullAddress();
+    const age = document.getElementById("add-age").value.trim();
+    const reason = document.getElementById("add-reason").value.trim();
+    const note = document.getElementById("add-note").value.trim();
+    const btn = document.getElementById("add-save-btn");
+    btn.disabled = true;
+
+    try {
+      if (existingAddRecord) {
+        await sb.from("record_notes").insert({
+          record_id: existingAddRecord.id, note_text: note, author_login: currentUserLogin
+        });
+        await sb.from("audit_logs").insert({
+          user_login: currentUserLogin, action_type: "ADD_NOTE", details: `Адрес: ${fullAddr} | Прим: ${note}`
+        });
+        alert("Примечание добавлено!");
+      } else {
+        const { data, error } = await sb.from("records").insert({
+          address: fullAddr, age, reason, created_by: currentUserLogin
+        }).select().single();
+        if (error) throw error;
+
+        if (note && data?.id) {
+          await sb.from("record_notes").insert({
+            record_id: data.id, note_text: note, author_login: currentUserLogin
+          });
+        }
+        await sb.from("audit_logs").insert({
+          user_login: currentUserLogin, action_type: "ADD_RECORD", details: fullAddr
+        });
+        alert("Запись сохранена!");
+      }
+      showScreen("menu");
+} catch (e) {
+alert("Ошибка сохранения: " + e.message);
+btn.disabled = false;
+}
+}
+  async function openSearch() {
+    showScreen("search");
+    await ensureAddressesLoaded();
+    const settlements = [...new Set(allAddresses.map(a => a.settlement))]
+      .sort((a, b) => cleanNameForSort(a).localeCompare(cleanNameForSort(b), "ru"));
+    fillSelect("search-settlement", settlements, "Выберите населенный пункт");
+    document.getElementById("search-street").innerHTML = "";
+    document.getElementById("search-street").disabled = true;
+    document.getElementById("search-house").innerHTML = "";
+    document.getElementById("search-house").disabled = true;
+    document.getElementById("search-apt").value = "";
+    document.getElementById("search-apt").disabled = true;
+    document.getElementById("search-btn").disabled = true;
+    document.getElementById("search-results").innerHTML = "";
+  }
+
+  function onSearchSettlementChange() {
+    const setVal = document.getElementById("search-settlement").value;
+    const streets = [...new Set(allAddresses.filter(a => a.settlement === setVal).map(a => a.street))]
+      .sort((a, b) => cleanNameForSort(a).localeCompare(cleanNameForSort(b), "ru"));
+    fillSelect("search-street", streets, "Выберите улицу");
+    document.getElementById("search-street").disabled = !setVal;
+    document.getElementById("search-house").innerHTML = "";
+    document.getElementById("search-house").disabled = true;
+    document.getElementById("search-apt").value = "";
+    document.getElementById("search-apt").disabled = true;
+    document.getElementById("search-btn").disabled = true;
+  }
+
+  async function onSearchStreetChange() {
+    const s = document.getElementById("search-settlement").value;
+    const st = document.getElementById("search-street").value;
+    const houseEl = document.getElementById("search-house");
+    houseEl.innerHTML = "";
+    houseEl.disabled = true;
+    document.getElementById("search-apt").value = "";
+    document.getElementById("search-apt").disabled = true;
+    document.getElementById("search-btn").disabled = true;
+
+    if (!s || !st) return;
+
+    houseEl.innerHTML = `<option value="">Загрузка домов...</option>`;
+    const prefix = `${s}, ${st}, `;
+    const { data } = await sb.from("records").select("address").ilike("address", `${prefix}%`);
+
+    const rawHouses = (data || []).map(r => {
+      const after = r.address.slice(prefix.length);
+      return after.split(", кв.")[0].trim();
+    }).filter(Boolean);
+
+    const houses = sortHouses(rawHouses);
+    if (houses.length === 0) {
+      houseEl.innerHTML = `<option value="">По этой улице записей нет</option>`;
+    } else {
+      fillSelect("search-house", houses, "Выберите дом");
+      houseEl.disabled = false;
+    }
+  }
+
+  function onSearchHouseChange() {
+    const h = document.getElementById("search-house").value;
+    document.getElementById("search-apt").disabled = !h;
+    document.getElementById("search-btn").disabled = !h;
+  }
+
+  async function runSearch() {
+    const s = document.getElementById("search-settlement").value;
+    const st = document.getElementById("search-street").value;
+    const h = document.getElementById("search-house").value;
+    const apt = document.getElementById("search-apt").value.trim();
+    const btn = document.getElementById("search-btn");
+    btn.disabled = true;
+    btn.innerText = "Поиск...";
+
+    const baseHouse = `${s}, ${st}, ${h}`;
+    const logTarget = apt ? `${baseHouse}, кв. ${apt}` : `${baseHouse} (весь дом)`;
+
+    await sb.from("audit_logs").insert({
+      user_login: currentUserLogin, action_type: "SEARCH", details: `Поиск по адресу: ${logTarget}`
+    });
+
+    let query = sb.from("records").select("*");
+    if (apt) {
+      query = query.eq("address", `${baseHouse}, кв. ${apt}`);
+    } else {
+      query = query.ilike("address", `${baseHouse}%`);
+    }
+
+    const { data } = await query;
+    const found = apt ? (data || []) : (data || []).filter(r => r.address === baseHouse || r.address.startsWith(`${baseHouse}, кв. `));
+    currentSearchRecords = found;
+
+    await renderSearchResults();
+    btn.disabled = false;
+    btn.innerText = "Найти";
+  }
+
+  async function renderSearchResults() {
+    const box = document.getElementById("search-results");
+    if (currentSearchRecords.length === 0) {
+      box.innerHTML = `<div class="card">Записей не найдено</div>`;
+      return;
+    }
+
+    const ids = currentSearchRecords.map(r => r.id);
+    const { data: notes } = await sb.from("public_notes").select("*").in("record_id", ids);
+
+    box.innerHTML = currentSearchRecords.map((item, idx) => {
+      const itemNotes = (notes || [])
+        .filter(n => n.record_id === item.id)
+        .sort((a, b) => a.created_at.localeCompare(b.created_at));
+
+      const notesHtml = itemNotes.length > 0
+        ? `<div style="margin-top:8px; font-weight:600; font-size:14px;">Примечания:</div>` +
+          itemNotes.map(n => {
+            const d = n.created_at.replace("T", " ").split(".")[0];
+            return `<div class="note-item">[${d}] ${n.note_text}</div>`;
+          }).join("")
+        : "";
+
+      return `<div class="card">
+        <div class="card-title">${item.address}</div>
+        <div class="card-text">Возраст: ${item.age}</div>
+        <div class="card-text">Повод: ${item.reason}</div>
+        ${notesHtml}
+        <button class="btn-outline" onclick="openNoteModal(${idx})">Добавить новое примечание</button>
+      </div>`;
+    }).join("");
+  }
+
+  function openNoteModal(idx) {
+    modalTargetRecord = currentSearchRecords[idx];
+    document.getElementById("modal-address").innerText = modalTargetRecord.address;
+    document.getElementById("modal-note-text").value = "";
+    document.getElementById("note-modal").classList.remove("hidden");
+  }
+
+  function closeNoteModal() {
+    document.getElementById("note-modal").classList.add("hidden");
+    modalTargetRecord = null;
+  }
+
+  async function saveModalNote() {
+    const text = document.getElementById("modal-note-text").value.trim();
+    if (!text || !modalTargetRecord) return;
+
+    const btn = document.getElementById("modal-save-btn");
+    btn.disabled = true;
+    btn.innerText = "Сохранение...";
+
+    await sb.from("record_notes").insert({
+      record_id: modalTargetRecord.id, note_text: text, author_login: currentUserLogin
+    });
+    await sb.from("audit_logs").insert({
+      user_login: currentUserLogin, action_type: "ADD_NOTE", details: `Адрес: ${modalTargetRecord.address} | Прим: ${text}`
+    });
+
+    btn.disabled = false;
+    btn.innerText = "Сохранить";
+    closeNoteModal();
+    await renderSearchResults();
+  }
+
+  init();
+</script>
+</body>
+</html>
